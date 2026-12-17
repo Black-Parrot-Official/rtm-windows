@@ -4,7 +4,7 @@
 
 #define AppName "RTM"
 #define AppFullName "RTM — Rust Traffic Monitor"
-#define AppVersion "0.1.0"
+#define AppVersion "0.1.3"
 #define AppPublisher "parroto"
 #define AppExe "rtm.exe"
 
@@ -28,6 +28,10 @@ PrivilegesRequiredOverridesAllowed=dialog
 ArchitecturesInstallIn64BitMode=x64compatible
 ArchitecturesAllowed=x64compatible
 SetupIconFile=..\assets\rtm-icon.ico
+; Close a running RTM before installing/upgrading so the executable lock is
+; released and setup can replace rtm.exe properly.
+CloseApplications=yes
+CloseApplicationsFilter=rtm.exe
 DisableProgramGroupPage=yes
 AppContact=parroto
 VersionInfoDescription={#AppFullName}

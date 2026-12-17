@@ -34,6 +34,7 @@ pub struct App {
     pub _tray: TrayIcon,
     pub click_flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
     pub open_flag: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    pub uninstall_confirm: bool,
 }
 
 #[derive(PartialEq, Clone, Copy)]
@@ -96,14 +97,10 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
 
-        // Intercept close → hide instead of exit (when enabled)
-        if ctx.input(|i| i.viewport().close_requested()) {
-            if self.settings.minimize_to_tray {
-                ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-                ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
-            }
-        }
-
+        // Close exits properly: eframe shuts the viewport down and the process
+        // exits, releasing the executable lock so an installer/updater can
+        // replace the binary. Settings are saved on every change, so nothing
+        // is lost.
         let (d, u) = {
             let l = self.live.lock().unwrap();
             (l.down_bps, l.up_bps)
@@ -355,6 +352,52 @@ impl App {
                 changed |= ui.add(egui::Slider::new(&mut s.overlay_font, 10.0..=28.0).text("Overlay font size")).changed();
             });
 
+            Self::section(ui, "UPDATES", |ui| {
+                let status = crate::updater::status();
+                let (label, color) = match &status {
+                    crate::updater::Status::NeverChecked =>
+                        ("Not checked yet".to_string(), MUTED),
+                    crate::updater::Status::Checking =>
+                        ("Checking GitHub…".to_string(), MUTED),
+                    crate::updater::Status::UpToDate =>
+                        (format!("Up to date (v{})", crate::updater::CURRENT_VERSION), TEXT),
+                    crate::updater::Status::UpdateAvailable(info) =>
+                        (format!("Update available: v{} → v{}", crate::updater::CURRENT_VERSION, info.version), ACCENT),
+                    crate::updater::Status::Error(e) =>
+                        (format!("Check failed: {}", e), egui::Color32::from_rgb(230, 130, 130)),
+                };
+
+                ui.horizontal(|ui| {
+                    ui.label(egui::RichText::new(label).color(color));
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let checking = matches!(status, crate::updater::Status::Checking);
+                        if ui.add_enabled(!checking, egui::Button::new("Check now")).clicked() {
+                            crate::updater::check_in_background();
+                        }
+                    });
+                });
+
+                if let crate::updater::Status::UpdateAvailable(info) = &status {
+                    ui.add_space(4.0);
+                    if ui.button(format!("Download v{} from GitHub", info.version)).clicked() {
+                        let _ = open_url(&info.url);
+                    }
+                }
+
+                ui.add_space(6.0);
+                changed |= ui.checkbox(&mut s.auto_check_updates, "Automatically check for updates on startup").changed();
+
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    if ui.button("Open GitHub repository").clicked() {
+                        let _ = open_url(crate::updater::REPO_URL);
+                    }
+                    if ui.button("Open releases page").clicked() {
+                        let _ = open_url(crate::updater::RELEASES_URL);
+                    }
+                });
+            });
+
             Self::section(ui, "BEHAVIOR", |ui| {
                 changed |= ui.checkbox(&mut s.minimize_to_tray, "Hide to tray when closing window")
                     .on_hover_text("When on, pressing X hides the window. Quit via the tray icon menu.")
@@ -365,6 +408,28 @@ impl App {
                 if ui.checkbox(&mut s.autostart, "Start with Windows").changed() {
                     let _ = set_autostart(s.autostart);
                     changed = true;
+                }
+            });
+
+            Self::section(ui, "UNINSTALL", |ui| {
+                ui.label(egui::RichText::new("Removes RTM from this PC. Your usage data under %LOCALAPPDATA%\\parroto\\RTM is kept.").size(11.0).color(MUTED));
+                ui.add_space(4.0);
+                if self.uninstall_confirm {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(230, 130, 130),
+                        "Uninstall RTM now?",
+                    );
+                    ui.horizontal(|ui| {
+                        if ui.button("Yes, uninstall").clicked() {
+                            let _ = crate::settings::uninstall();
+                            std::process::exit(0);
+                        }
+                        if ui.button("Cancel").clicked() {
+                            self.uninstall_confirm = false;
+                        }
+                    });
+                } else if ui.button("Uninstall RTM").clicked() {
+                    self.uninstall_confirm = true;
                 }
             });
         });

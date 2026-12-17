@@ -1,14 +1,23 @@
-// GitHub-release auto-update check. One HTTP call on startup, in a thread,
-// never blocks the UI. If a newer tag exists, store it in UPDATE so the UI
-// can show a banner with a link. We don't download/install — one click opens
-// the release page in the browser, user runs the installer.
+// GitHub-release auto-update check. Runs in a thread, never blocks UI.
+// We don't download/install — the user clicks through to the release page
+// and runs the installer, same experience as any GitHub-released app.
 
 use serde::Deserialize;
-use std::sync::OnceLock;
-use std::sync::Mutex;
+use std::sync::{Mutex, OnceLock};
 
 pub const CURRENT_VERSION: &str = env!("CARGO_PKG_VERSION");
-const REPO: &str = "Black-Parrot-Official/rtm-windows";
+pub const REPO: &str = "Black-Parrot-Official/rtm-windows";
+pub const REPO_URL: &str = "https://github.com/Black-Parrot-Official/rtm-windows";
+pub const RELEASES_URL: &str = "https://github.com/Black-Parrot-Official/rtm-windows/releases";
+
+#[derive(Debug, Clone)]
+pub enum Status {
+    NeverChecked,
+    Checking,
+    UpToDate,
+    UpdateAvailable(UpdateInfo),
+    Error(String),
+}
 
 #[derive(Debug, Clone)]
 pub struct UpdateInfo {
@@ -16,54 +25,68 @@ pub struct UpdateInfo {
     pub url: String,
 }
 
-static UPDATE: OnceLock<Mutex<Option<UpdateInfo>>> = OnceLock::new();
+static STATUS: OnceLock<Mutex<Status>> = OnceLock::new();
 
-fn slot() -> &'static Mutex<Option<UpdateInfo>> {
-    UPDATE.get_or_init(|| Mutex::new(None))
+fn slot() -> &'static Mutex<Status> {
+    STATUS.get_or_init(|| Mutex::new(Status::NeverChecked))
+}
+
+pub fn status() -> Status {
+    slot().lock().map(|g| g.clone()).unwrap_or(Status::NeverChecked)
 }
 
 pub fn available() -> Option<UpdateInfo> {
-    slot().lock().ok().and_then(|g| g.clone())
+    match status() {
+        Status::UpdateAvailable(i) => Some(i),
+        _ => None,
+    }
+}
+
+pub fn check_in_background() {
+    // Mark checking only if not already checking — rapid clicks are harmless no-ops.
+    {
+        let mut g = slot().lock().unwrap();
+        if matches!(*g, Status::Checking) { return; }
+        *g = Status::Checking;
+    }
+    std::thread::spawn(|| {
+        let next = match fetch_latest() {
+            Ok(info) if is_newer(&info.version, CURRENT_VERSION) => Status::UpdateAvailable(info),
+            Ok(_) => Status::UpToDate,
+            Err(e) => Status::Error(e),
+        };
+        if let Ok(mut g) = slot().lock() {
+            *g = next;
+        }
+    });
 }
 
 #[derive(Deserialize)]
 struct Release {
     tag_name: String,
     html_url: String,
-    #[serde(default)]
-    draft: bool,
-    #[serde(default)]
-    prerelease: bool,
+    #[serde(default)] draft: bool,
+    #[serde(default)] prerelease: bool,
 }
 
-pub fn check_in_background() {
-    std::thread::spawn(|| {
-        if let Some(info) = fetch_latest() {
-            if is_newer(&info.version, CURRENT_VERSION) {
-                if let Ok(mut g) = slot().lock() {
-                    *g = Some(info);
-                }
-            }
-        }
-    });
-}
-
-fn fetch_latest() -> Option<UpdateInfo> {
+fn fetch_latest() -> Result<UpdateInfo, String> {
     let url = format!("https://api.github.com/repos/{REPO}/releases/latest");
     let resp = ureq::get(&url)
         .set("User-Agent", &format!("rtm/{CURRENT_VERSION}"))
         .set("Accept", "application/vnd.github+json")
         .timeout(std::time::Duration::from_secs(8))
         .call()
-        .ok()?;
-    let rel: Release = resp.into_json().ok()?;
-    if rel.draft || rel.prerelease { return None; }
-    let v = rel.tag_name.trim_start_matches('v').to_string();
-    Some(UpdateInfo { version: v, url: rel.html_url })
+        .map_err(|e| format!("network: {e}"))?;
+    let rel: Release = resp.into_json().map_err(|e| format!("parse: {e}"))?;
+    if rel.draft || rel.prerelease {
+        return Err("latest release is draft/prerelease".into());
+    }
+    Ok(UpdateInfo {
+        version: rel.tag_name.trim_start_matches('v').to_string(),
+        url: rel.html_url,
+    })
 }
 
-/// Semver-ish compare: "a" > "b" if any left-aligned numeric component is
-/// greater. Non-numeric parts compared lexicographically.
 pub fn is_newer(candidate: &str, current: &str) -> bool {
     let a = parts(candidate);
     let b = parts(current);

@@ -4,6 +4,22 @@ All notable changes to RTM are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [SemVer](https://semver.org/).
 
+## [0.1.3] — 2026-12-18
+
+### Added
+- Built-in **Uninstall** button in **Settings → UNINSTALL**: runs the Inno Setup
+  uninstaller (`unins000.exe`) so RTM can be removed from the Settings page.
+
+### Fixed
+- **App icon now visible** in the window, taskbar, and tray: the source PNG was
+  1254×1254 (too large for Windows to render as an icon); it is now downscaled
+  to ≤256×256 before being embedded.
+- **Proper close**: closing the window now exits the app instead of minimizing
+  to tray, releasing the executable lock so an installer/updater can replace
+  `rtm.exe`. Settings are saved on every change, so nothing is lost.
+- Installer closes a running RTM before installing/upgrading
+  (`CloseApplications = rtm.exe`).
+
 ## [0.1.2] — 2026-12-18
 
 ### Added

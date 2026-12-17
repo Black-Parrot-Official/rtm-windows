@@ -50,10 +50,54 @@ fn app_dir() -> PathBuf {
 // Embedded app icon (compiled into the exe — no runtime file lookup needed).
 const APP_ICON_PNG: &[u8] = include_bytes!("../assets/rtm-icon.png");
 
+// Max icon dimension Windows accepts for a window/taskbar icon. Larger images
+// (e.g. the 1254x1254 source PNG) fail to create an icon and fall back to the
+// generic app icon, so downscale before handing it to egui/winit.
+const ICON_LIMIT: u32 = 256;
+
+fn fit_icon_to_size(rgba: Vec<u8>, w: u32, h: u32) -> (Vec<u8>, u32, u32) {
+    if w <= ICON_LIMIT && h <= ICON_LIMIT {
+        return (rgba, w, h);
+    }
+    let scale = w.max(h) as f32 / ICON_LIMIT as f32;
+    let nw = (w as f32 / scale).round().max(1.0) as u32;
+    let nh = (h as f32 / scale).round().max(1.0) as u32;
+    let mut out = vec![0u8; nw as usize * nh as usize * 4];
+    for dy in 0..nh {
+        let sy0 = (dy as f32 * scale) as u32;
+        let sy1 = (((dy + 1) as f32 * scale) as u32).max(sy0 + 1);
+        for dx in 0..nw {
+            let sx0 = (dx as f32 * scale) as u32;
+            let sx1 = (((dx + 1) as f32 * scale) as u32).max(sx0 + 1);
+            let (mut r, mut g, mut b, mut a) = (0u32, 0u32, 0u32, 0u32);
+            let mut n = 0u32;
+            for sy in sy0..sy1 {
+                for sx in sx0..sx1 {
+                    let i = ((sy * w + sx) * 4) as usize;
+                    r += rgba[i] as u32;
+                    g += rgba[i + 1] as u32;
+                    b += rgba[i + 2] as u32;
+                    a += rgba[i + 3] as u32;
+                    n += 1;
+                }
+            }
+            if n > 0 {
+                let o = ((dy * nw + dx) * 4) as usize;
+                out[o] = (r / n) as u8;
+                out[o + 1] = (g / n) as u8;
+                out[o + 2] = (b / n) as u8;
+                out[o + 3] = (a / n) as u8;
+            }
+        }
+    }
+    (out, nw, nh)
+}
+
 fn decode_icon_rgba() -> Option<(Vec<u8>, u32, u32)> {
     let img = image::load_from_memory(APP_ICON_PNG).ok()?.to_rgba8();
     let (w, h) = (img.width(), img.height());
-    Some((img.into_raw(), w, h))
+    let (rgba, w, h) = fit_icon_to_size(img.into_raw(), w, h);
+    Some((rgba, w, h))
 }
 
 fn tray_icon_bytes() -> tray_icon::Icon {
@@ -128,7 +172,9 @@ fn main() -> Result<()> {
 
     let (wake_tx, wake_rx) = bounded::<()>(4);
 
-    updater::check_in_background();
+    if settings.lock().unwrap().auto_check_updates {
+        updater::check_in_background();
+    }
 
     spawn_sampler(
         Shared {
@@ -222,6 +268,7 @@ fn main() -> Result<()> {
         _tray: tray,
         click_flag,
         open_flag,
+        uninstall_confirm: false,
     };
 
     eframe::run_native(

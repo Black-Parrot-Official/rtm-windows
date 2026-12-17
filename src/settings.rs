@@ -23,6 +23,7 @@ pub struct Settings {
     #[serde(default = "d_wtwo")] pub widget_two_lines: bool,
     #[serde(default = "d_min2tray")] pub minimize_to_tray: bool,
     #[serde(default = "d_fs")] pub show_over_fullscreen: bool,
+    #[serde(default = "d_auto_check")] pub auto_check_updates: bool,
 }
 fn d_overlay() -> bool { true }
 fn d_pos() -> [f32; 2] { [1600.0, 1000.0] }
@@ -36,6 +37,7 @@ fn d_woffy() -> i32 { 0 }
 fn d_wtwo() -> bool { true }
 fn d_min2tray() -> bool { true }
 fn d_fs() -> bool { false }
+fn d_auto_check() -> bool { true }
 
 impl Default for Settings {
     fn default() -> Self {
@@ -59,6 +61,7 @@ impl Default for Settings {
             widget_two_lines: true,
             minimize_to_tray: true,
             show_over_fullscreen: false,
+            auto_check_updates: true,
         }
     }
 }
@@ -115,3 +118,117 @@ pub fn set_autostart(enabled: bool) -> Result<()> {
 
 #[cfg(not(windows))]
 pub fn set_autostart(_: bool) -> Result<()> { Ok(()) }
+
+// Built-in uninstall: locate the Inno Setup uninstaller and run it silently,
+// then let the caller exit the process. Works for installs made with
+// installer/rtm.iss (unins000.exe lives next to the exe).
+#[cfg(windows)]
+pub fn uninstall() -> Result<()> {
+    use std::env;
+    use windows::core::PCWSTR;
+    use windows::Win32::Foundation::HWND;
+    use windows::Win32::UI::Shell::ShellExecuteW;
+    use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+
+    let exe = env::current_exe()?;
+    let app_dir = exe
+        .parent()
+        .ok_or_else(|| anyhow::anyhow!("uninstall: no app directory"))?;
+
+    // Inno Setup places unins000.exe next to the application executable.
+    let uninstaller = app_dir.join("unins000.exe");
+    let target = if uninstaller.is_file() {
+        uninstaller.clone()
+    } else {
+        registry_uninstall_string()?
+            .ok_or_else(|| anyhow::anyhow!("uninstall: RTM uninstaller not found"))?
+    };
+
+    let params = if target == uninstaller { "/VERYSILENT" } else { "" };
+
+    let to_wide = |s: &std::path::Path| {
+        s.to_string_lossy().encode_utf16().chain(Some(0)).collect::<Vec<u16>>()
+    };
+    let target_w = to_wide(&target);
+    let params_w = params.encode_utf16().chain(Some(0)).collect::<Vec<u16>>();
+    let dir_w = to_wide(app_dir);
+
+    unsafe {
+        let _ = ShellExecuteW(
+            HWND::default(),
+            PCWSTR::null(),
+            PCWSTR(target_w.as_ptr()),
+            PCWSTR(params_w.as_ptr()),
+            PCWSTR(dir_w.as_ptr()),
+            SW_SHOWNORMAL,
+        );
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn registry_uninstall_string() -> Result<Option<std::path::PathBuf>> {
+    use std::path::PathBuf;
+    use windows::core::{w, PCWSTR};
+    use windows::Win32::System::Registry::{
+        RegCloseKey, RegOpenKeyExW, RegQueryValueExW, HKEY, HKEY_LOCAL_MACHINE, KEY_READ,
+    };
+    const BASE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
+    let candidates = ["RTM_is1"];
+    let value_name = w!("UninstallString");
+    unsafe {
+        let mut base = HKEY::default();
+        let base_w: Vec<u16> = BASE.encode_utf16().chain(Some(0)).collect();
+        if RegOpenKeyExW(
+            HKEY_LOCAL_MACHINE,
+            PCWSTR(base_w.as_ptr()),
+            0,
+            KEY_READ,
+            &mut base,
+        )
+        .is_err()
+        {
+            return Ok(None);
+        }
+        for name in candidates {
+            let mut hkey = HKEY::default();
+            let name_w: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+            if RegOpenKeyExW(base, PCWSTR(name_w.as_ptr()), 0, KEY_READ, &mut hkey).is_err() {
+                continue;
+            }
+            let mut len: u32 = 0;
+            let status = RegQueryValueExW(hkey, value_name, None, None, None, Some(&mut len));
+            if status.is_err() {
+                let _ = RegCloseKey(hkey);
+                continue;
+            }
+            let mut buf = vec![0u16; (len as usize).max(2) / 2];
+            let status = RegQueryValueExW(
+                hkey,
+                value_name,
+                None,
+                None,
+                Some(buf.as_mut_ptr() as *mut u8),
+                Some(&mut len),
+            );
+            let _ = RegCloseKey(hkey);
+            if status.is_err() {
+                continue;
+            }
+            // Trim terminating null(s) and strip surrounding quotes.
+            let s = String::from_utf16_lossy(&buf);
+            let s = s.trim_end_matches('\0').trim_matches('"').trim();
+            if !s.is_empty() {
+                let _ = RegCloseKey(base);
+                return Ok(Some(PathBuf::from(s)));
+            }
+        }
+        let _ = RegCloseKey(base);
+    }
+    Ok(None)
+}
+
+#[cfg(not(windows))]
+pub fn uninstall() -> Result<()> {
+    Ok(())
+}
