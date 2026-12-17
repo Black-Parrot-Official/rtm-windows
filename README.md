@@ -48,6 +48,8 @@ Settings and history live in `%LOCALAPPDATA%\parroto\RTM\data\`.
 
 ## License
 
-[PolyForm Noncommercial 1.0.0](LICENSE). Free for personal, hobby, research,
-educational, government, and nonprofit use. **Commercial use is not
-permitted** — contact the author if you want a commercial license.
+[GNU Affero General Public License v3.0 or later](LICENSE) (AGPL-3.0-or-later).
+
+Free to use, modify, and distribute. **If you distribute a modified version —
+including running it as a network service — you must publish your source
+under the same license.** Strong copyleft; discourages closed-source forks.
