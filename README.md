@@ -32,7 +32,17 @@ The installer offers checkboxes for a desktop shortcut and start-with-Windows.
 Uninstall from Windows Settings → Apps; it asks whether to keep your usage
 history.
 
-[releases]: https://github.com/Black-Parrot-Official/rtm-windows/releases/latest
+[releases]: https://github.com/Black-Parrot-Official/rtm-windows/releases
+
+### Code signing
+
+RTM releases are code-signed by the **[SignPath Foundation][sf]** under a
+certificate issued to the SignPath Foundation, with signing managed by
+**[SignPath.io][si]**. Signing policy: release builds from this repository
+are signed automatically on tagged commits via GitHub Actions.
+
+[sf]: https://signpath.org
+[si]: https://signpath.io
 
 ## Build from source
 
