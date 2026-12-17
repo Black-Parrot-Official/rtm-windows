@@ -1,0 +1,11 @@
+/target
+/installer/dist
+Cargo.lock.bak
+*.pdb
+*.ilk
+*.exp
+.vs/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
