@@ -4,7 +4,7 @@
 
 #define AppName "RTM"
 #define AppFullName "RTM — Rust Traffic Monitor"
-#define AppVersion "0.1.3"
+#define AppVersion "0.1.4"
 #define AppPublisher "parroto"
 #define AppExe "rtm.exe"
 

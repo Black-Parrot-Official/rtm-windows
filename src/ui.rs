@@ -97,10 +97,14 @@ impl eframe::App for App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
 
-        // Close exits properly: eframe shuts the viewport down and the process
-        // exits, releasing the executable lock so an installer/updater can
-        // replace the binary. Settings are saved on every change, so nothing
-        // is lost.
+        // Close → hide to tray when the setting is on. The installer handles
+        // the running-exe lock via `CloseApplications=yes` in rtm.iss, so
+        // minimize-to-tray no longer blocks upgrades.
+        if ctx.input(|i| i.viewport().close_requested()) && self.settings.minimize_to_tray {
+            ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+        }
+
         let (d, u) = {
             let l = self.live.lock().unwrap();
             (l.down_bps, l.up_bps)

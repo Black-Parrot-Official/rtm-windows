@@ -4,6 +4,18 @@ All notable changes to RTM are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [SemVer](https://semver.org/).
 
+## [0.1.4] — 2026-12-18
+
+### Fixed
+- **Taskbar/window icon now shows the RTM icon** instead of the generic exe
+  icon. The .ico resource is embedded into `rtm.exe` at build time via a
+  `build.rs` using `embed-resource`; the .ico now carries six sizes
+  (16/32/48/64/128/256) so it renders crisply everywhere.
+- **Close goes back to hiding to tray** when the "Hide to tray when closing
+  window" setting is on (which it is by default). The Inno Setup installer
+  already handles the running-exe lock via `CloseApplications=yes`, so this
+  no longer blocks upgrades.
+
 ## [0.1.3] — 2026-12-18
 
 ### Added
