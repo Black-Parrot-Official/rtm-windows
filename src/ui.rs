@@ -56,17 +56,17 @@ fn apply_theme(ctx: &egui::Context) {
     v.faint_bg_color = CARD;
     v.override_text_color = Some(TEXT);
     v.widgets.noninteractive.bg_fill = PANEL;
-    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, STROKE);
+    v.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0_f32, STROKE);
     v.widgets.inactive.bg_fill = CARD;
     v.widgets.inactive.weak_bg_fill = CARD;
-    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0, STROKE);
+    v.widgets.inactive.bg_stroke = egui::Stroke::new(1.0_f32, STROKE);
     v.widgets.hovered.bg_fill = egui::Color32::from_rgb(42, 48, 62);
     v.widgets.hovered.weak_bg_fill = egui::Color32::from_rgb(42, 48, 62);
-    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0, ACCENT);
+    v.widgets.hovered.bg_stroke = egui::Stroke::new(1.0_f32, ACCENT);
     v.widgets.active.bg_fill = ACCENT.linear_multiply(0.35);
-    v.widgets.active.bg_stroke = egui::Stroke::new(1.0, ACCENT);
+    v.widgets.active.bg_stroke = egui::Stroke::new(1.0_f32, ACCENT);
     v.selection.bg_fill = ACCENT.linear_multiply(0.45);
-    v.selection.stroke = egui::Stroke::new(1.0, ACCENT);
+    v.selection.stroke = egui::Stroke::new(1.0_f32, ACCENT);
     v.window_rounding = 8.0.into();
     v.menu_rounding = 6.0.into();
     ctx.set_visuals(v);
@@ -134,7 +134,7 @@ impl App {
             .frame(egui::Frame::none()
                 .fill(PANEL)
                 .inner_margin(egui::Margin::symmetric(14.0, 10.0))
-                .stroke(egui::Stroke::new(1.0, STROKE)))
+                .stroke(egui::Stroke::new(1.0_f32, STROKE)))
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
                     ui.label(egui::RichText::new("RTM").size(16.0).strong().color(ACCENT));
@@ -158,7 +158,7 @@ impl App {
     fn stat_card(ui: &mut egui::Ui, title: &str, value: &str, color: egui::Color32) {
         egui::Frame::none()
             .fill(CARD)
-            .stroke(egui::Stroke::new(1.0, STROKE))
+            .stroke(egui::Stroke::new(1.0_f32, STROKE))
             .rounding(10.0)
             .inner_margin(egui::Margin::symmetric(18.0, 14.0))
             .show(ui, |ui| {
@@ -174,7 +174,7 @@ impl App {
         if let Some(info) = crate::updater::available() {
             let banner = egui::Frame::none()
                 .fill(egui::Color32::from_rgb(40, 60, 90))
-                .stroke(egui::Stroke::new(1.0, ACCENT))
+                .stroke(egui::Stroke::new(1.0_f32, ACCENT))
                 .rounding(8.0)
                 .inner_margin(egui::Margin::symmetric(14.0, 10.0));
             banner.show(ui, |ui| {
@@ -214,7 +214,7 @@ impl App {
         let avail = ui.available_width();
         egui::Frame::none()
             .fill(PANEL)
-            .stroke(egui::Stroke::new(1.0, STROKE))
+            .stroke(egui::Stroke::new(1.0_f32, STROKE))
             .rounding(10.0)
             .inner_margin(egui::Margin::symmetric(18.0, 14.0))
             .show(ui, |ui| {
@@ -248,7 +248,7 @@ impl App {
         let avail = ui.available_width();
         egui::Frame::none()
             .fill(PANEL)
-            .stroke(egui::Stroke::new(1.0, STROKE))
+            .stroke(egui::Stroke::new(1.0_f32, STROKE))
             .rounding(10.0)
             .inner_margin(egui::Margin::same(12.0))
             .show(ui, |ui| {
@@ -303,7 +303,7 @@ impl App {
         let avail = ui.available_width();
         egui::Frame::none()
             .fill(PANEL)
-            .stroke(egui::Stroke::new(1.0, STROKE))
+            .stroke(egui::Stroke::new(1.0_f32, STROKE))
             .rounding(10.0)
             .inner_margin(egui::Margin::same(14.0))
             .show(ui, |ui| {
@@ -400,7 +400,7 @@ impl App {
             |ctx, _class| {
                 let frame = egui::Frame::none()
                     .fill(egui::Color32::from_rgba_unmultiplied(18, 20, 26, 230))
-                    .stroke(egui::Stroke::new(1.0, STROKE))
+                    .stroke(egui::Stroke::new(1.0_f32, STROKE))
                     .inner_margin(egui::Margin::symmetric(10.0, 6.0))
                     .rounding(8.0);
                 egui::CentralPanel::default().frame(frame).show(ctx, |ui| {
