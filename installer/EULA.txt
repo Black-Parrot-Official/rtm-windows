@@ -1,0 +1,47 @@
+RTM — Rust Traffic Monitor
+License Agreement and Disclaimer
+
+Please read this carefully. By clicking "I accept the agreement" and
+installing RTM, you agree to the terms below.
+
+1. LICENSE
+
+RTM is free and open-source software, released under the GNU Affero
+General Public License, version 3 or (at your option) any later version
+(AGPL-3.0-or-later). You may use, copy, modify and share it under the
+terms of that license. The full license text is installed alongside the
+program as LICENSE.txt and is available at:
+
+    https://www.gnu.org/licenses/agpl-3.0.html
+
+Source code: https://github.com/Black-Parrot-Official/rtm-windows
+
+2. USE AT YOUR OWN RISK
+
+RTM is provided "AS IS", WITHOUT WARRANTY OF ANY KIND, either expressed
+or implied, including but not limited to the implied warranties of
+merchantability, fitness for a particular purpose and non-infringement.
+You install and run RTM entirely at your own risk. The entire risk as to
+the quality, performance and accuracy of the program is with you.
+
+Traffic figures shown by RTM are estimates read from Windows network
+counters. They may differ from what your internet provider measures and
+must not be relied on for billing, data-cap or legal purposes.
+
+3. NO LIABILITY
+
+To the maximum extent permitted by applicable law, the author(s) and
+distributors of RTM shall not be liable for any damages whatsoever —
+including, without limitation, direct, indirect, incidental, special or
+consequential damages, loss of data, loss of profits, system instability
+or hardware damage — arising out of the use of, or inability to use,
+RTM, even if advised of the possibility of such damages.
+
+4. ACCEPTANCE
+
+If you do not agree to these terms, click "I do not accept the agreement"
+and cancel the installation.
+
+Sections 2 and 3 restate, in plain language, the "Disclaimer of Warranty"
+and "Limitation of Liability" (sections 15 and 16) of the AGPL-3.0. If
+anything here conflicts with the AGPL-3.0, the AGPL-3.0 prevails.

@@ -31,7 +31,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
     RegisterClassExW, SetLayeredWindowAttributes, SetTimer, SetWindowPos, ShowWindow,
     TranslateMessage, CS_HREDRAW, CS_VREDRAW, HWND_TOPMOST, IDC_ARROW, LWA_COLORKEY, MSG,
     SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE, SWP_NOSIZE,
-    WM_DESTROY, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_PAINT, WM_TIMER, WNDCLASSEXW,
+    WM_CLOSE, WM_DESTROY, WM_ERASEBKGND, WM_LBUTTONDOWN, WM_PAINT, WM_TIMER, WNDCLASSEXW,
     WS_EX_LAYERED, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
 use windows::Win32::Graphics::Gdi::{
@@ -228,6 +228,8 @@ unsafe extern "system" fn wnd_proc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM)
             reposition(hwnd, false);
             LRESULT(0)
         }
+        // DefWindowProc would DestroyWindow → widget gone until restart.
+        WM_CLOSE => LRESULT(0),
         WM_LBUTTONDOWN => {
             if let Some(s) = STATE.get() {
                 s.click.store(true, Ordering::Relaxed);
@@ -368,12 +370,27 @@ unsafe fn paint(hwnd: HWND, hdc: HDC) {
     let _ = (SWP_NOMOVE, SWP_NOSIZE);
 }
 
+/// Add/remove the main RTM window's taskbar button (close-to-tray minimizes
+/// instead of hiding, so the button has to go explicitly).
+pub fn set_main_taskbar_tab(show: bool) {
+    use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+    use windows::Win32::UI::Shell::{ITaskbarList, TaskbarList};
+    unsafe {
+        let Ok(h) = FindWindowW(PCWSTR::null(), w!("RTM")) else { return };
+        if h.0.is_null() { return; }
+        // winit already OleInitialize()s the UI thread this runs on.
+        let Ok(tb) = CoCreateInstance::<_, ITaskbarList>(&TaskbarList, None, CLSCTX_INPROC_SERVER) else { return };
+        if tb.HrInit().is_err() { return; }
+        let _ = if show { tb.AddTab(h) } else { tb.DeleteTab(h) };
+    }
+}
+
 unsafe fn show_main_window() {
-    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_SHOW};
+    use windows::Win32::UI::WindowsAndMessaging::{FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE};
     let title: Vec<u16> = "RTM\0".encode_utf16().collect();
     if let Ok(h) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) {
         if !h.0.is_null() {
-            let _ = ShowWindow(h, SW_SHOW);
+            let _ = ShowWindow(h, SW_RESTORE);
             let _ = SetForegroundWindow(h);
         }
     }

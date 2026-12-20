@@ -4,6 +4,27 @@ All notable changes to RTM are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/);
 versioning follows [SemVer](https://semver.org/).
 
+## [0.1.5] — 2026-12-20
+
+### Fixed
+- **No more ~100% CPU core when closed to tray.** eframe 0.29 busy-looped
+  when a repaint came due on a hidden window (Windows never sends it a
+  paint). Close-to-tray now minimizes the window and removes its taskbar
+  button instead of hiding it. Measured: 98.5% of a core → ~2%.
+- Floating overlay keeps updating while the main window is in the tray.
+- Taskbar widget can no longer be destroyed by a stray `WM_CLOSE`.
+
+### Changed
+- No repaints at all while minimized with the overlay off; theme is applied
+  once at startup instead of every frame.
+
+### Installer
+- Detects an existing install and offers **Update** (older version),
+  **Repair** (same version) or **Remove**; reuses the existing folder.
+- Adds a **license agreement** page: AGPL-3.0 plus a plain-language
+  "use at your own risk / no liability" disclaimer. `LICENSE.txt` is now
+  installed next to `rtm.exe`.
+
 ## [0.1.4] — 2026-12-18
 
 ### Fixed

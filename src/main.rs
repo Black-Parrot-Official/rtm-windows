@@ -24,13 +24,13 @@ use tray_icon::TrayIconBuilder;
 fn show_main_window() {
     use windows::core::PCWSTR;
     use windows::Win32::UI::WindowsAndMessaging::{
-        FindWindowW, SetForegroundWindow, ShowWindow, SW_SHOW,
+        FindWindowW, SetForegroundWindow, ShowWindow, SW_RESTORE,
     };
     unsafe {
         let title: Vec<u16> = "RTM\0".encode_utf16().collect();
         if let Ok(h) = FindWindowW(PCWSTR::null(), PCWSTR(title.as_ptr())) {
             if !h.0.is_null() {
-                let _ = ShowWindow(h, SW_SHOW);
+                let _ = ShowWindow(h, SW_RESTORE);
                 let _ = SetForegroundWindow(h);
             }
         }
@@ -276,6 +276,7 @@ fn main() -> Result<()> {
         native,
         Box::new(move |cc| {
             let _ = ctx_cell.set(cc.egui_ctx.clone());
+            ui::apply_theme(&cc.egui_ctx); // once, not every frame
             Ok(Box::new(app))
         }),
     ).map_err(|e| anyhow::anyhow!("eframe: {e}"))?;

@@ -49,7 +49,7 @@ const TEXT: egui::Color32 = egui::Color32::from_rgb(220, 225, 235);
 const MUTED: egui::Color32 = egui::Color32::from_rgb(140, 150, 170);
 const ACCENT: egui::Color32 = egui::Color32::from_rgb(100, 170, 255);
 
-fn apply_theme(ctx: &egui::Context) {
+pub fn apply_theme(ctx: &egui::Context) {
     let mut v = egui::Visuals::dark();
     v.window_fill = BG;
     v.panel_fill = BG;
@@ -86,23 +86,33 @@ impl eframe::App for App {
     }
 
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
-        apply_theme(ctx);
-        ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        // Nothing on screen to refresh while minimized without the overlay, so
+        // don't schedule frames; tray/widget clicks call request_repaint().
+        let minimized = ctx.input(|i| i.viewport().minimized.unwrap_or(false));
+        if !minimized || self.settings.overlay {
+            ctx.request_repaint_after(std::time::Duration::from_millis(500));
+        }
 
         // Show window when tray-thread or taskbar widget asks for it.
         let want_show = self.click_flag.swap(false, std::sync::atomic::Ordering::Relaxed)
             | self.open_flag.swap(false, std::sync::atomic::Ordering::Relaxed);
         if want_show {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
+            crate::taskbar::set_main_taskbar_tab(true);
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
             ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
         }
 
-        // Close → hide to tray when the setting is on. The installer handles
+        // Close → "hide" to tray when the setting is on. The installer handles
         // the running-exe lock via `CloseApplications=yes` in rtm.iss, so
         // minimize-to-tray no longer blocks upgrades.
+        // Minimize + drop the taskbar button instead of Visible(false):
+        // eframe 0.29 busy-loops a full CPU core when a repaint is due on a
+        // hidden window (Windows never sends it WM_PAINT, so the loop stays in
+        // ControlFlow::Poll). Minimized windows still get paints.
         if ctx.input(|i| i.viewport().close_requested()) && self.settings.minimize_to_tray {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            ctx.send_viewport_cmd(egui::ViewportCommand::Visible(false));
+            ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(true));
+            crate::taskbar::set_main_taskbar_tab(false);
         }
 
         let (d, u) = {

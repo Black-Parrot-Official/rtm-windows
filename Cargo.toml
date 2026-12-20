@@ -1,6 +1,6 @@
 [package]
 name = "rtm"
-version = "0.1.4"
+version = "0.1.5"
 edition = "2021"
 description = "RTM — Rust Traffic Monitor (real-time internet traffic monitor)"
 license = "AGPL-3.0-or-later"
@@ -38,6 +38,7 @@ windows = { version = "0.58", features = [
     "Win32_NetworkManagement_IpHelper",
     "Win32_NetworkManagement_Ndis",
     "Win32_System_Registry",
+    "Win32_System_Com",
     "Win32_System_LibraryLoader",
     "Win32_UI_WindowsAndMessaging",
     "Win32_UI_Input_KeyboardAndMouse",
